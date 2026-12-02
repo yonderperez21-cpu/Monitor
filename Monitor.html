@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitor BCV & USDT</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --yellow: #eab308;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; padding: 20px;
+      background: var(--bg); color: var(--text);
+      display: flex; flex-direction: column; align-items: center;
+    }
+    .container { width: 100%; max-width: 440px; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 16px;
+    }
+    h1 { font-size: 1.25rem; margin: 0; }
+    button {
+      background: var(--accent); color: #0f172a; border: none;
+      padding: 8px 14px; border-radius: 8px; font-weight: 700; cursor: pointer;
+    }
+    button:active { opacity: 0.8; }
+    .grid { display: grid; gap: 12px; margin-bottom: 18px; }
+    .card {
+      background: var(--card); padding: 16px; border-radius: 12px;
+      display: flex; justify-content: space-between; align-items: center;
+      border-left: 4px solid var(--accent);
+    }
+    .card.eur { border-left-color: #a855f7; }
+    .card.usdt { border-left-color: var(--yellow); }
+    .label { font-size: 0.85rem; color: var(--muted); }
+    .title { font-weight: 700; font-size: 1.05rem; margin-top: 2px; }
+    .price { font-size: 1.4rem; font-weight: 800; color: var(--green); }
+    .calc {
+      background: var(--card); padding: 16px; border-radius: 12px;
+    }
+    .calc input {
+      width: 100%; padding: 12px; margin-top: 8px; margin-bottom: 12px;
+      border-radius: 8px; border: 1px solid #334155;
+      background: #0f172a; color: var(--text); font-size: 1.1rem;
+    }
+    .row {
+      display: flex; justify-content: space-between; padding: 6px 0;
+      border-bottom: 1px solid #334155; font-size: 0.95rem;
+    }
+    .row:last-child { border-bottom: none; }
+    .status {
+      text-align: center; font-size: 0.8rem; color: var(--muted); margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Monitor Cambiario VE</h1>
+      <button onclick="cargarTasas()">↻ Actualizar</button>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <div>
+          <div class="label">Oficial</div>
+          <div class="title">Dólar BCV</div>
+        </div>
+        <div class="price" id="usd-bcv">--</div>
+      </div>
+
+      <div class="card eur">
+        <div>
+          <div class="label">Oficial</div>
+          <div class="title">Euro BCV</div>
+        </div>
+        <div class="price" id="eur-bcv">--</div>
+      </div>
+
+      <div class="card usdt">
+        <div>
+          <div class="label">Referencia P2P</div>
+          <div class="title">USDT / Binance</div>
+        </div>
+        <div class="price" id="usdt-price">--</div>
+      </div>
+    </div>
+
+    <div class="calc">
+      <div class="label">Calculadora rápida (Ingresa monto en divisa)</div>
+      <input type="number" id="monto" value="1" min="0" step="any" oninput="recalcular()" />
+      <div class="row"><span>En Dólar BCV:</span><strong id="res-usd">0,00 Bs</strong></div>
+      <div class="row"><span>En Euro BCV:</span><strong id="res-eur">0,00 Bs</strong></div>
+      <div class="row"><span>En USDT:</span><strong id="res-usdt">0,00 Bs</strong></div>
+      <div class="row"><span>Brecha USDT vs BCV:</span><strong id="brecha">0,00 %</strong></div>
+    </div>
+
+    <div class="status" id="status">Cargando tasas...</div>
+  </div>
+
+  <script>
+    let tasas = { usd: 0, eur: 0, usdt: 0 };
+
+    const formatoBs = (num) =>
+      num > 0 ? num.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' Bs' : '--';
+
+    async function cargarTasas() {
+      const status = document.getElementById('status');
+      status.textContent = 'Actualizando...';
+
+      try {
+        // 1. Consulta Dólar BCV desde DolarApi
+        const resUsd = await fetch('https://ve.dolarapi.com/v1/dolares/oficial');
+        const dataUsd = await resUsd.json();
+        tasas.usd = parseFloat(dataUsd.promedio) || 0;
+
+        // 2. Consulta Euro BCV desde DolarApi
+        try {
+          const resEur = await fetch('https://ve.dolarapi.com/v1/euros/oficial');
+          const dataEur = await resEur.json();
+          tasas.eur = parseFloat(dataEur.promedio) || 0;
+        } catch {
+          // Respaldo aproximado si el endpoint de euro tarda
+          tasas.eur = tasas.usd * 1.086;
+        }
+
+        // 3. Consulta Paralelo / USDT referencia
+        const resPar = await fetch('https://ve.dolarapi.com/v1/dolares/paralelo');
+        const dataPar = await resPar.json();
+        tasas.usdt = parseFloat(dataPar.promedio) || 0;
+
+        document.getElementById('usd-bcv').textContent = formatoBs(tasas.usd);
+        document.getElementById('eur-bcv').textContent = formatoBs(tasas.eur);
+        document.getElementById('usdt-price').textContent = formatoBs(tasas.usdt);
+
+        recalcular();
+        const ahora = new Date().toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
+        status.textContent = `Actualizado a las ${ahora}`;
+      } catch (error) {
+        status.textContent = 'Error de conexión. Verifica tu internet.';
+        console.error(error);
+      }
+    }
+
+    function recalcular() {
+      const monto = parseFloat(document.getElementById('monto').value) || 0;
+      document.getElementById('res-usd').textContent = formatoBs(monto * tasas.usd);
+      document.getElementById('res-eur').textContent = formatoBs(monto * tasas.eur);
+      document.getElementById('res-usdt').textContent = formatoBs(monto * tasas.usdt);
+
+      if (tasas.usd > 0 && tasas.usdt > 0) {
+        const diff = ((tasas.usdt - tasas.usd) / tasas.usd) * 100;
+        document.getElementById('brecha').textContent = diff.toFixed(2) + ' %';
+      }
+    }
+
+    cargarTasas();
+    // Auto-actualización cada 5 minutos
+    setInterval(cargarTasas, 300000);
+  </script>
+</body>
+</html>
