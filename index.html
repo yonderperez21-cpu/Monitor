@@ -97,6 +97,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 10px;
     }
 
     .rate-label {
@@ -115,8 +116,15 @@
     .rate-value.eur { color: var(--accent); }
     .rate-value.usdt { color: var(--yellow); }
 
+    .rate-next {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
     .rate-meta {
       text-align: right;
+      flex-shrink: 0;
     }
 
     .badge {
@@ -197,6 +205,7 @@
         <div>
           <div class="rate-label">Dólar BCV (USD)</div>
           <div id="precio-usd" class="rate-value usd">Bs. --</div>
+          <div id="manana-usd" class="rate-next">Ref. mañana: --</div>
         </div>
         <div class="rate-meta">
           <span class="badge">Oficial</span>
@@ -208,6 +217,7 @@
         <div>
           <div class="rate-label">Euro BCV (EUR)</div>
           <div id="precio-eur" class="rate-value eur">Bs. --</div>
+          <div id="manana-eur" class="rate-next">Ref. mañana: --</div>
         </div>
         <div class="rate-meta">
           <span class="badge">Oficial</span>
@@ -274,6 +284,28 @@
       });
     }
 
+    function obtenerTextoManana(data) {
+      const candidatoFuturo = Number(data?.proximaJornada ?? data?.siguiente ?? data?.manana);
+      if (!isNaN(candidatoFuturo) && candidatoFuturo > 0) {
+        return "Ref. mañana: " + formatearBs(candidatoFuturo);
+      }
+
+      if (data?.fechaActualizacion) {
+        const fechaAct = new Date(data.fechaActualizacion);
+        const hoy = new Date();
+        if (!isNaN(fechaAct.getTime())) {
+          const claveAct = fechaAct.toISOString().slice(0, 10);
+          const claveHoy = hoy.toISOString().slice(0, 10);
+          const valorActual = Number(data.promedio);
+          if (claveAct > claveHoy && !isNaN(valorActual) && valorActual > 0) {
+            return "Ref. próxima jornada: " + formatearBs(valorActual);
+          }
+        }
+      }
+
+      return "Ref. mañana: Sin publicar aún";
+    }
+
     function calcular() {
       const monto = parseFloat(document.getElementById("monto-input").value);
       const modo = document.getElementById("tasa-select").value;
@@ -322,6 +354,9 @@
         document.getElementById("precio-usd").textContent = formatearBs(tasas.usd);
         document.getElementById("precio-eur").textContent = formatearBs(tasas.eur);
         document.getElementById("precio-usdt").textContent = formatearBs(tasas.usdt);
+
+        document.getElementById("manana-usd").textContent = obtenerTextoManana(dataUsd);
+        document.getElementById("manana-eur").textContent = obtenerTextoManana(dataEur);
 
         document.getElementById("fecha-usd").textContent = "Act.: " + formatearFecha(dataUsd.fechaActualizacion);
         document.getElementById("fecha-eur").textContent = "Act.: " + formatearFecha(dataEur.fechaActualizacion);
